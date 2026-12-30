@@ -68,7 +68,7 @@ export class Engine {
         worker.onerror = () => { if (this.worker === worker)
             this.cancel(new Error('Stockfish could not start. Use Retry engine.')); };
         this.boot = (async () => {
-            const uci = this.receive(line => line === 'uciok', 20000);
+            const uci = this.receive(line => line === 'uciok', 60000);
             this.send('uci');
             await uci;
             if (this.worker !== worker)

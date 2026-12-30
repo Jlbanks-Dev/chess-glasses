@@ -1030,7 +1030,10 @@ function startPlay() {
     lastTick = performance.now();
     if (!clockTimer) clockTimer = setInterval(tick, 100);
   }
-  if (isMaia(match.level) && match.yourTurn) maia.warm();
+  if (match.yourTurn) {
+    if (isMaia(match.level)) maia.warm();
+    else engine.warm();
+  }
   if (!match.yourTurn) reply();
   else if (prefs.evaluation) analyse(false);
 }
@@ -1073,12 +1076,15 @@ async function reply() {
     if (id !== epoch || g !== match || !isPlay()) return;
     if (!g.legal().some((m) => uci(m) === value)) throw Error('Invalid engine reply');
     commitMove(value);
-  } catch {
+  } catch (error) {
     if (id !== epoch || g !== match) return;
     engine.cancel();
     maia.reset();
-    engineProblem = (isMaia(level) ? 'Maia-3' : 'Stockfish') + ' could not play. Your move is saved.';
-    push('failure');
+    engineProblem =
+      (isMaia(level) ? 'Maia-3' : 'Stockfish') +
+      ' could not play. Your move is saved.' +
+      (error instanceof Error ? ' ' + error.message : '');
+      push('failure');
   }
 }
 async function analyse(forHint) {
