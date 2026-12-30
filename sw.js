@@ -1,5 +1,5 @@
 // Keep the previous release usable until the entire offline bundle is ready.
-const cacheName = 'display-chess-20261224-2';
+const cacheName = 'display-chess-20261230-1';
 const files = [
   './',
   'index.html',
@@ -27,11 +27,13 @@ const files = [
   'engine/worker.js',
   'engine/stockfish-18-lite-single.js',
   'engine/worker.wasm',
-  'engine/maia3-5m-int8.bin',
   ...'game stockfish maia maia-net maia-worker puzzles puzzle-sets puzzles-data academy progress openings openings-data text settings pgn review'
     .split(' ')
     .map((n) => 'compass/' + n + '.js'),
 ];
+// Maia is large and not everyone uses it. Cache it if there is room,
+// but do not let it block offline play for everyone else.
+const optionalFiles = ['engine/maia3-5m-int8.bin'];
 self.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
@@ -39,6 +41,13 @@ self.addEventListener('install', (e) =>
       await cache.addAll(
         files.map((f) => new Request(new URL(f, self.registration.scope), { cache: 'reload' })),
       );
+      for (const f of optionalFiles) {
+        try {
+          await cache.add(new Request(new URL(f, self.registration.scope), { cache: 'reload' }));
+        } catch {
+          // Not enough room for Maia. Stockfish offline play still works.
+        }
+      }
       await self.skipWaiting();
     })(),
   ),
@@ -59,7 +68,16 @@ self.addEventListener('fetch', (e) => {
     (async () => {
       const cache = await caches.open(cacheName);
       const hit = await cache.match(e.request, { ignoreSearch: true });
-      return hit || fetch(e.request);
+      if (hit) return hit;
+      const response = await fetch(e.request);
+      if (response.ok) {
+        try {
+          await cache.put(e.request, response.clone());
+        } catch {
+          // Cache full. The app still works online.
+        }
+      }
+return response;
     })(),
   );
 });
