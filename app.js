@@ -28,6 +28,7 @@ import { FAMOUS_GAMES, knightMoves, puzzleMoves } from './compass/academy.js';
 import { Trainer } from './trainer.js';
 import { reviewGame } from './review-game.js';
 
+const APP_VERSION = '2026-12-30-nocache-test';
 const $ = (id) => document.getElementById(id);
 const boardEl = $('board'),
   statusEl = $('status-text');
@@ -836,7 +837,7 @@ function drawPage() {
         'Controls & help',
         `<div class="readout guide"><p><b>Move</b> Swipe or use arrows. Pinch once on your piece, then on a dot or capture ring. Touch works too.</p><p><b>Back</b> Cancel a selection, then open the menu. You can also move above the top row.</p><p><b>Training</b> Choose Puzzles or Academy. Use Menu for the answer. A miss breaks your streak.</p><p><b>Study & review</b> Pinch to advance. Use left and right to step through moves.</p><p><b>Desktop</b> Enter selects. Esc goes back. F toggles fullscreen.</p></div>` +
           choice('back', 'Got it'),
-        offlineStatus,
+        `${offlineStatus} · v${APP_VERSION}`,
       );
   }
 }
@@ -1858,18 +1859,18 @@ window.render_game_to_text = () =>
       'a1 at bottom left before rotation. Screen right and down increase displayed column and row.',
   });
 window.advanceTime = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
-let offlineStatus = 'Offline files need service worker support';
+let offlineStatus = 'Offline cache disabled for this test';
 if ('serviceWorker' in navigator) {
-  offlineStatus = 'Preparing offline play…';
   navigator.serviceWorker
-    .register('./sw.js')
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => {
-      offlineStatus = 'Ready for offline play';
-    })
-    .catch(() => {
-      offlineStatus = 'Offline storage unavailable on this browser';
-    });
+    .getRegistrations()
+    .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
+    .catch(() => {});
+}
+if ('caches' in window) {
+  caches
+    .keys()
+    .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+    .catch(() => {});
 }
 sfx.armOnFirstGesture();
 readyArt();
