@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="mrbd-web-app-capable" content="yes" />
+    <title>Engine test</title>
+    <style>
+      body { background: #000; color: #fff; font: 24px monospace; margin: 16px; }
+      pre { white-space: pre-wrap; word-break: break-word; }
+    </style>
+  </head>
+  <body>
+    <pre id="log">Starting…</pre>
+    <script>
+      const logEl = document.getElementById('log');
+      const t0 = performance.now();
+      const secs = () => ((performance.now() - t0) / 1000).toFixed(1) + 's';
+      const log = (msg) => { logEl.textContent += '\n' + secs() + '  ' + msg; };
+      setInterval(() => log('…still working'), 15000);
+
+      (async () => {
+        try {
+          log('Fetching worker.wasm (no cache)…');
+          const response = await fetch('engine/worker.wasm', { cache: 'no-store' });
+          log('Fetch response: ' + response.status);
+          let bytes = await response.arrayBuffer();
+          log('Downloaded ' + bytes.byteLength + ' bytes');
+          log('Compiling WASM…');
+          let module = await WebAssembly.compile(bytes);
+          log('Compile finished');
+          bytes = null;
+          module = null;
+          await new Promise((r) => setTimeout(r, 2000));
+
+          log('Starting worker…');
+          const worker = new Worker('engine/worker.js');
+          worker.onerror = (e) => log('WORKER ERROR: ' + (e.message || 'unknown'));
+          worker.onmessageerror = () => log('WORKER MESSAGE ERROR');
+          worker.onmessage = (e) => {
+            for (const raw of String(e.data).split('\n')) {
+              const line = raw.trim();
+              if (!line) continue;
+              if (line.startsWith('option name')) continue;
+              log('Engine: ' + line);
+              if (line === 'uciok') {
+                worker.postMessage('setoption name Threads value 1');
+                worker.postMessage('setoption name Hash value 4');
+                worker.postMessage('isready');
+              }
+              if (line === 'readyok') {
+                worker.postMessage('position startpos');
+                worker.postMessage('go depth 1');
+              }
+              if (line.startsWith('bestmove')) log('SUCCESS — engine can play');
+            }
+          };
+          worker.postMessage('uci');
+          log('Sent uci, waiting for uciok…');
+        } catch (error) {
+          log('FAILED: ' + (error && error.message ? error.message : error));
+        }
+      })();
+    </script>
+  </body>
+</html>
