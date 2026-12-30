@@ -28,7 +28,7 @@ import { FAMOUS_GAMES, knightMoves, puzzleMoves } from './compass/academy.js';
 import { Trainer } from './trainer.js';
 import { reviewGame } from './review-game.js';
 
-const APP_VERSION = '2026-12-30-nocache-test';
+const APP_VERSION = '2026-12-30.2';
 const $ = (id) => document.getElementById(id);
 const boardEl = $('board'),
   statusEl = $('status-text');
@@ -1859,18 +1859,26 @@ window.render_game_to_text = () =>
       'a1 at bottom left before rotation. Screen right and down increase displayed column and row.',
   });
 window.advanceTime = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
-let offlineStatus = 'Offline cache disabled for this test';
+let offlineStatus = 'Offline files need service worker support';
 if ('serviceWorker' in navigator) {
+  offlineStatus = 'Preparing offline play…';
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'offline-progress')
+      offlineStatus = `Preparing offline play… ${e.data.done}/${e.data.total} files`;
+  });
+  setTimeout(() => {
+    if (offlineStatus.startsWith('Preparing offline play'))
+      offlineStatus = 'Offline setup is taking a long time. Keep the app open and online.';
+  }, 240000);
   navigator.serviceWorker
-    .getRegistrations()
-    .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
-    .catch(() => {});
-}
-if ('caches' in window) {
-  caches
-    .keys()
-    .then((names) => Promise.all(names.map((name) => caches.delete(name))))
-    .catch(() => {});
+    .register('./sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      offlineStatus = 'Ready for offline play';
+    })
+    .catch(() => {
+      offlineStatus = 'Offline storage unavailable on this browser';
+    });
 }
 sfx.armOnFirstGesture();
 readyArt();
