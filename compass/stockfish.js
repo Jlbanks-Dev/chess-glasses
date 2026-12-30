@@ -68,7 +68,7 @@ export class Engine {
         worker.onerror = () => { if (this.worker === worker)
             this.cancel(new Error('Stockfish could not start. Use Retry engine.')); };
         this.boot = (async () => {
-            const uci = this.receive(line => line === 'uciok', 60000);
+            const uci = this.receive(line => line === 'uciok', 180000);
             this.send('uci');
             await uci;
             if (this.worker !== worker)
@@ -76,7 +76,7 @@ export class Engine {
             if (!this.name.startsWith('Stockfish'))
                 throw new Error('Unexpected chess engine');
             this.set('Threads', 1);
-            this.set('Hash', 16);
+            this.set('Hash', 4);
             this.set('Ponder', false);
             this.set('MultiPV', 1);
             this.set('UCI_Chess960', false);
